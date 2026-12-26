@@ -1,6 +1,6 @@
 {
     "name": "@bloume/chat",
-    "version": "4.2.1",
+    "version": "4.3.0",
     "publishConfig": {
         "access": "public"
     },
@@ -52,7 +52,7 @@
         "name": "BloumeSAS",
         "url": "https://bloume.fr"
     },
-    "license": "ISC",
+    "license": "SEE LICENSE IN LICENSE",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/BloumeSAS/bloumechat-sdk.git"

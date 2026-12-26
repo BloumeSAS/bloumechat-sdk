@@ -3,10 +3,14 @@ import { BloumeChat } from "../bloumechat";
 import { User } from "./User";
 import type { Member } from "./Member";
 import { Channel } from "./Channel";
-import { EmbedBuilder, EmbedPayload } from "./EmbedBuilder";
+import type { Socket } from "socket.io-client";
+import type { ActionRowPayload } from "../components/types";
+import { emitWithAck } from "../gateway/emitWithAck";
+import { toMessageBody, type EmbedInput, type MessageEditOptions, type MessageSendOptions } from "../util/messageBody";
+import type { EmbedBuilder, EmbedPayload } from "./EmbedBuilder";
 import { BloumeChatAuthError } from "../errors/BloumeChatAuthError";
 import { ReactionCollector, type ReactionCollectorOptions } from "./ReactionCollector";
-import type { ReactionUserDTO, MessageReactionEventData } from "./dto";
+import type { PollDTO, ReactionUserDTO, MessageReactionEventData } from "./dto";
 
 export type { ReactionUserDTO, MessageReactionEventData } from "./dto";
 export { ReactionCollector, type ReactionCollectorOptions } from "./ReactionCollector";
@@ -25,6 +29,12 @@ export class Message extends Base {
     public embeds: Array<EmbedPayload | Record<string, unknown>>;
     public rawData: any;
     public fileUrl: string | null;
+    /** Buttons and menus. */
+    public components: ActionRowPayload[];
+    /** Set when the message carries a poll. */
+    public poll: PollDTO | null;
+    /** Set for the answer to a "/" command or a click: who asked, and with which command. */
+    public interaction: { commandName: string | null; user: { publicId: string; name: string; image: string | null } | null } | null;
 
     constructor(client: BloumeChat, data: any) {
         super(client);
@@ -41,6 +51,9 @@ export class Message extends Base {
         this.embeds = data.embeds || [];
         this.rawData = data;
         this.fileUrl = data.fileUrl || null;
+        this.components = data.components || [];
+        this.poll = data.poll || null;
+        this.interaction = data.interaction || null;
     }
 
     /**
@@ -79,41 +92,20 @@ export class Message extends Base {
     /**
      * Replies to the message.
      */
-    async reply(
-        content: string | { content?: string; embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>> },
-        embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>>
-    ): Promise<Message> {
-        if (typeof content === "string") {
-            return this.client.sendMessage(this.channelId, { content, embeds, replyToId: this.id });
-        }
-        return this.client.sendMessage(this.channelId, { ...content, replyToId: this.id });
+    async reply(content: string | EmbedBuilder | MessageSendOptions, embeds?: EmbedInput[]): Promise<Message> {
+        if (typeof content === "string") return this.client.sendMessage(this.channelId, { content, embeds, replyToId: this.id });
+        return this.client.sendMessage(this.channelId, { ...("toJSON" in content ? { embeds: [content] } : content), replyToId: this.id });
     }
 
     /**
-     * Edits the message.
+     * Edits the message. What is left out stays as it is; `components: []` removes the buttons.
      */
-    async edit(
-        options: string | EmbedBuilder | { content?: string; embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>> }
-    ): Promise<Message> {
-        if (!this.client.getSocket()) throw new BloumeChatAuthError("edit() requires an active connection — call login() first.");
-
-        let content = "";
-        let embeds: Array<EmbedPayload | Record<string, unknown>> = [];
-
-        if (typeof options === "string") {
-            content = options;
-        } else if (options instanceof EmbedBuilder) {
-            embeds = [options.toJSON()];
-        } else {
-            content = options.content ?? "";
-            embeds = (options.embeds || []).map((e: any) =>
-                e instanceof EmbedBuilder ? e.toJSON() : (e as EmbedPayload | Record<string, unknown>)
-            );
-        }
-
-        this.client.getSocket()?.emit("message:edit", { messagePublicId: this.id, content, embeds });
-        this.content = content;
-        this.embeds = embeds;
+    async edit(options: string | EmbedBuilder | MessageEditOptions): Promise<Message> {
+        const body = toMessageBody(options);
+        await emitWithAck(this.socket("edit"), "message:edit", { messagePublicId: this.id, ...body });
+        if (body.content !== undefined) this.content = body.content;
+        if (body.embeds) this.embeds = body.embeds;
+        if (body.components) this.components = body.components;
         return this;
     }
 
@@ -121,17 +113,25 @@ export class Message extends Base {
      * Deletes the message.
      */
     async delete(): Promise<void> {
-        if (!this.client.getSocket()) throw new BloumeChatAuthError("delete() requires an active connection — call login() first.");
-        this.client.getSocket()?.emit("message:delete", { messagePublicId: this.id });
+        await emitWithAck(this.socket("delete"), "message:delete", { messagePublicId: this.id });
     }
 
     /**
-     * Reacts to the message with an emoji.
+     * Reacts to the message with an emoji (or takes the reaction back).
      */
     async react(emoji: string): Promise<void> {
+        await emitWithAck(this.socket("react"), "message:react", { messagePublicId: this.id, emoji });
+    }
+
+    /** Ends the poll of this message before its time. */
+    async closePoll(): Promise<void> {
+        await emitWithAck(this.socket("closePoll"), "poll:close", { messagePublicId: this.id });
+    }
+
+    private socket(method: string): Socket {
         const socket = this.client.getSocket();
-        if (!socket) throw new BloumeChatAuthError("react() requires an active connection — call login() first.");
-        socket.emit("message:react", { messagePublicId: this.id, emoji });
+        if (!socket) throw new BloumeChatAuthError(`${method}() requires an active connection — call login() first.`);
+        return socket;
     }
 
     /**

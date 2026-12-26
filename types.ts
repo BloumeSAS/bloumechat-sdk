@@ -3,6 +3,9 @@ import type { Role } from "./structures/Role";
 import type { Guild } from "./structures/Guild";
 import type { Member } from "./structures/Member";
 import type { User } from "./structures/User";
+import type { Interaction } from "./interactions/Interaction";
+import type { ActionRowPayload } from "./components/types";
+import type { PollDTO } from "./structures/dto";
 import type { ReactionInfo } from "./gateway/ReactionDiffTracker";
 import type {
     VoiceIncomingCallData,
@@ -46,6 +49,29 @@ export interface ActivityUpdateData {
     activity: (ActivityData & { startedAt: number }) | null;
 }
 
+export interface MessageUpdateData {
+    publicId: string;
+    channelPublicId: string;
+    content: string;
+    updatedAt: string;
+    editedAt?: string | null;
+    embeds?: Array<Record<string, unknown>>;
+    components?: ActionRowPayload[];
+    [key: string]: any;
+}
+
+export interface MessageDeleteData {
+    publicId: string;
+    channelPublicId: string;
+    [key: string]: any;
+}
+
+export interface PresenceUpdateData {
+    userPublicId: string;
+    status: string;
+    [key: string]: any;
+}
+
 /**
  * Every event the client can emit, keyed by name, with the exact argument
  * tuple each listener receives. Consumers get full autocomplete + type
@@ -59,8 +85,15 @@ export interface ClientEvents {
 
     message: [message: Message];
     messageCreate: [message: Message];
-    messageUpdate: [data: any];
-    messageDelete: [data: any];
+    messageUpdate: [data: MessageUpdateData];
+    messageDelete: [data: MessageDeleteData];
+    /** Several messages were deleted at once. */
+    messageBulkDelete: [data: { channelPublicId: string; messagePublicIds: string[] }];
+    /** Someone voted, or the poll was closed. */
+    pollUpdate: [data: { messagePublicId: string; channelPublicId: string; poll: PollDTO }];
+
+    /** A person used a "/" command, a button, a menu or a form of the bot. Answer within 3 seconds. */
+    interactionCreate: [interaction: Interaction];
     /** Fired once per user who added `reaction.emoji` to a message (diffed from the server's full reaction-list snapshot — see `ReactionDiffTracker`). */
     messageReactionAdd: [reaction: ReactionInfo, user: User, messagePublicId: string];
     /** Fired once per user who removed `reaction.emoji` from a message. */
@@ -84,6 +117,20 @@ export interface ClientEvents {
     guildBanRemove: [data: any];
     guildChannelsUpdate: [data: any];
     guildCategoriesUpdate: [data: any];
+    emojiCreate: [data: { serverPublicId: string; emoji: { publicId: string; name: string; imageUrl: string; isAnimated: boolean } }];
+    emojiDelete: [data: { serverPublicId: string; emojiPublicId: string }];
+    /** The planned events of a server changed. */
+    guildEventsUpdate: [data: { serverPublicId: string }];
+    /** The soundboard of a server changed. */
+    guildSoundsUpdate: [data: Record<string, unknown>];
+    /** Many people joined in a short time (only sent to bots that can act on it). */
+    guildRaidAlert: [data: { serverPublicId: string; serverName: string; count: number; locked: boolean }];
+    /** The raid protection of a server was turned on or off. */
+    guildRaidUpdate: [data: { serverPublicId: string }];
+
+    forumPostCreate: [data: any];
+    forumPostUpdate: [data: { publicId: string; channelPublicId: string; isPinned: boolean; isLocked: boolean }];
+    forumPostDelete: [data: { publicId: string; channelPublicId: string }];
 
     roleCreate: [role: Role];
     roleUpdate: [role: Role];
@@ -93,7 +140,7 @@ export interface ClientEvents {
     userUpdate: [data: any];
     typingStart: [data: any];
     typingStop: [data: any];
-    presenceUpdate: [data: any];
+    presenceUpdate: [data: PresenceUpdateData];
     activityUpdate: [data: ActivityUpdateData];
 
     /** Bulk voice-room snapshot (fired on join and on `server:voice-states` replies). */
@@ -109,5 +156,11 @@ export interface ClientEvents {
     /** Fired when an incoming call is cancelled before being answered. */
     voiceCallCancelled: [data: VoiceCallCancelledData];
 
+    /** The bot was moved to another voice channel, or taken out of it (null). */
+    voiceMoved: [data: { channelPublicId: string | null; reason: string }];
+    /** Someone played a sound in the voice channel of the bot. */
+    voiceSoundboard: [data: { channelPublicId: string; userPublicId: string; [key: string]: unknown }];
+
+    /** First message of a private conversation since the bot started. */
     dmNew: [data: any];
 }

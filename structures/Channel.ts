@@ -3,7 +3,8 @@ import { BloumeChat } from "../bloumechat";
 import { Message } from "./Message";
 import { BloumeChatAuthError } from "../errors/BloumeChatAuthError";
 import { BloumeChatVoiceError } from "../errors/BloumeChatVoiceError";
-import type { EmbedBuilder, EmbedPayload } from "./EmbedBuilder";
+import type { EmbedBuilder } from "./EmbedBuilder";
+import type { EmbedInput, MessageSendOptions } from "../util/messageBody";
 import type { Webhook } from "./Webhook";
 import { WebhookManager } from "../managers/WebhookManager";
 import type { GuildInviteDTO, PermissionOverrideDTO } from "./dto";
@@ -48,10 +49,7 @@ export class Channel extends Base {
     /**
      * Sends a message to this channel.
      */
-    async send(
-        content: string | { content?: string; embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>>; replyToId?: string },
-        embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>>
-    ): Promise<Message> {
+    async send(content: string | EmbedBuilder | MessageSendOptions, embeds?: EmbedInput[]): Promise<Message> {
         if (typeof content === "string") {
             return this.client.sendMessage(this.id, { content, embeds });
         }

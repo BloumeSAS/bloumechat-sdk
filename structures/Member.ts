@@ -5,7 +5,8 @@ import { PermissionFlags, ALL_PERMISSIONS } from "../util/Permissions";
 import { BloumeChatAuthError } from "../errors/BloumeChatAuthError";
 import { emitWithAck } from "../gateway/emitWithAck";
 import type { Message } from "./Message";
-import type { EmbedBuilder, EmbedPayload } from "./EmbedBuilder";
+import type { EmbedBuilder } from "./EmbedBuilder";
+import type { MessageSendOptions } from "../util/messageBody";
 import type { MemberRoleRef } from "./dto";
 import type { VoiceState } from "../voice/types";
 
@@ -173,12 +174,7 @@ export class Member extends Base {
      * Sends this member a Direct Message — shorthand for
      * `member.user.createDM()` followed by sending on the resulting channel.
      */
-    async send(
-        content:
-            | string
-            | EmbedBuilder
-            | { content?: string; embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>>; replyToId?: string }
-    ): Promise<Message> {
+    async send(content: string | EmbedBuilder | MessageSendOptions): Promise<Message> {
         const dm = await this.user.createDM();
         return this.client.sendMessage(dm.id, content);
     }

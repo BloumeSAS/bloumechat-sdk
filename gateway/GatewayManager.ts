@@ -6,6 +6,9 @@ import { Role } from "../structures/Role";
 import { Guild } from "../structures/Guild";
 import { Member } from "../structures/Member";
 import { User } from "../structures/User";
+import { createInteraction } from "../interactions/createInteraction";
+import type { InteractionPayload } from "../interactions/types";
+import { forwardEvents } from "./events";
 import { ReactionDiffTracker, type ReactionSnapshotEntry } from "./ReactionDiffTracker";
 
 /**
@@ -18,6 +21,8 @@ import { ReactionDiffTracker, type ReactionSnapshotEntry } from "./ReactionDiffT
  */
 export class GatewayManager {
     private readonly reactionTracker = new ReactionDiffTracker();
+    /** Private conversations already announced by `dmNew`. */
+    private readonly knownDMs = new Set<string>();
 
     constructor(private readonly client: BloumeChat) {}
 
@@ -47,6 +52,14 @@ export class GatewayManager {
         return undefined;
     }
 
+    /** The first message of a private conversation since the bot started. */
+    private announceDM(data: { channelPublicId: string; serverPublicId?: string | null; author?: { publicId: string } }): void {
+        if (data.serverPublicId || !data.author || data.author.publicId === this.client.user?.id || this.knownDMs.has(data.channelPublicId))
+            return;
+        this.knownDMs.add(data.channelPublicId);
+        this.client.emit("dmNew", { publicId: data.channelPublicId, recipient: data.author });
+    }
+
     attach(socket: Socket): void {
         const client = this.client;
 
@@ -55,9 +68,12 @@ export class GatewayManager {
         // ── Messages ──────────────────────────────────────────────────
         socket.on("message:new", data => {
             const message = new Message(client, data);
+            this.announceDM(data);
             client.emit("messageCreate", message);
             client.emit("message", message);
         });
+        socket.on("interaction:create", (data: InteractionPayload) => client.emit("interactionCreate", createInteraction(client, data)));
+        forwardEvents(client, socket);
         socket.on("message:updated", data => client.emit("messageUpdate", data));
         socket.on("message:deleted", data => {
             client.emit("messageDelete", data);
@@ -227,8 +243,5 @@ export class GatewayManager {
         });
         socket.on("voice:incoming-call", data => client.emit("voiceIncomingCall", data));
         socket.on("voice:call-cancelled", data => client.emit("voiceCallCancelled", data));
-
-        // ── DMs ─────────────────────────────────────────────────────────
-        socket.on("dm:new", data => client.emit("dmNew", data));
     }
 }

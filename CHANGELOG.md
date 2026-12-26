@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-26
+
+### Added
+
+- **Slash commands.** `client.commands.register({ name, description, options })` (or `SlashCommandBuilder`) declares the "/" commands of the bot. The list shows up in the chat when someone types `/`, with guided options (text, numbers, yes/no, member, channel, role, choices). Commands removed from the code disappear from the chat at the next start.
+- **`interactionCreate`** with `CommandInteraction`, `ButtonInteraction`, `SelectInteraction` and `ModalInteraction`: `reply()`, `deferReply()`, `editReply()`, `deleteReply()`, `followUp()`, `update()`, `deferUpdate()`, `showModal()`. An answer can be `ephemeral`: only the person who acted sees it.
+- **Buttons, menus and forms**: `ActionRowBuilder`, `ButtonBuilder`, `SelectMenuBuilder`, `ModalBuilder`, and `components` in `send()`, `reply()` and `edit()`.
+- **Files and polls**: `send({ files: ["./image.png"] })`, `client.uploadFile()`, `send({ poll: { question, options } })`, `message.closePoll()`.
+- `message.components`, `message.poll`, `message.interaction`.
+- Events that were ignored: `messageBulkDelete`, `pollUpdate`, `emojiCreate`, `emojiDelete`, `guildEventsUpdate`, `guildSoundsUpdate`, `guildRaidAlert`, `guildRaidUpdate`, `voiceMoved`, `voiceSoundboard`, `forumPostCreate`, `forumPostUpdate`, `forumPostDelete`.
+- `PermissionFlags` now has every permission of BloumeChat, including `USE_APPLICATION_COMMANDS`.
+
+### Fixed
+
+- **A refused message was reported as a timeout after 10 seconds.** `send()` and `reply()` now reject at once with a `BloumeChatGatewayError` that carries the reason.
+- `message.edit()`, `delete()` and `react()` wait for the answer of the server and reject when they are refused, instead of always succeeding.
+- `message.edit("text")` no longer removes the embeds: what is left out stays as it is.
+- `dmNew` works again: it fires for the first message of a private conversation since the bot started.
+
+### Changed
+
+- **License**: the SDK is now under the proprietary license of Bloume SAS, as the BloumeChat Terms of Service state. Building bots and applications for BloumeChat stays free. Versions up to 4.2.1 keep the ISC license.
+
 ### Changed
 
 - **Package renamed from `bloumechat` to `@bloume/chat`** under the official `bloume` npm organization (`publishConfig.access = "public"`). Update your dependencies and imports from `"bloumechat"` to `"@bloume/chat"`.

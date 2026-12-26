@@ -10,11 +10,15 @@ import { ChannelManager } from "./managers/ChannelManager";
 import { MemberManager } from "./managers/MemberManager";
 import { VoiceManager } from "./managers/VoiceManager";
 import { VoiceStateManager } from "./managers/VoiceStateManager";
-import { EmbedBuilder, EmbedPayload } from "./structures/EmbedBuilder";
+import type { EmbedBuilder } from "./structures/EmbedBuilder";
 import { RestManager, type ApiCallOptions } from "./rest/RestManager";
 import { GatewayManager } from "./gateway/GatewayManager";
 import { BloumeChatAuthError } from "./errors/BloumeChatAuthError";
-import { Collection } from "./util/Collection";
+import { CommandRegistry } from "./commands/CommandRegistry";
+import { emitWithAck } from "./gateway/emitWithAck";
+import { toMessageBody, toPoll, type MessageSendOptions } from "./util/messageBody";
+import { uploadFile, type FileInput } from "./util/uploadFile";
+import type { Collection } from "./util/Collection";
 import { loadCommandsFromDirectory, type Command } from "./util/loadCommands";
 import type { ActivityData, PresenceData, ClientEvents } from "./types";
 
@@ -50,8 +54,11 @@ export class BloumeChat extends EventEmitter {
     public voice: VoiceManager;
     /** Cache of every known user's current voice channel, built from `voice:*` gateway events. Prefer `member.voice`. */
     public voiceStates: VoiceStateManager;
-    /** Commands loaded via `loadCommands()`, keyed by name. Dispatching them on messages is up to the bot — the SDK only loads and stores them. */
-    public readonly commands = new Collection<string, Command>();
+    /**
+     * `client.commands.register(...)` declares the "/" commands of the bot (see {@link CommandRegistry}).
+     * It is also the collection of the text commands loaded via `loadCommands()`, keyed by name: dispatching those on messages is up to the bot.
+     */
+    public readonly commands: CommandRegistry;
 
     /** Date the client first became ready (null before login) */
     public readyAt: Date | null = null;
@@ -73,6 +80,7 @@ export class BloumeChat extends EventEmitter {
 
     constructor() {
         super();
+        this.commands = new CommandRegistry(this);
         this.users = new UserManager(this);
         this.guilds = new GuildManager(this);
         this.channels = new ChannelManager(this);
@@ -145,7 +153,7 @@ export class BloumeChat extends EventEmitter {
      * which defeats the point of a "safe to log" representation.
      */
     private _toSafeSnapshot(): Record<string, unknown> {
-        const { users, guilds, channels, members, voice, voiceStates, socket, user, rest, gateway, ...rest2 } = this as any;
+        const { users, guilds, channels, members, voice, voiceStates, socket, user, rest, gateway, commands, ...rest2 } = this as any;
         void rest;
         void gateway;
         return {
@@ -158,6 +166,7 @@ export class BloumeChat extends EventEmitter {
             members: `[MemberManager cache=${members.cache.size}]`,
             voice: `[VoiceManager connection=${voice.connection ? voice.connection.channelId : "none"}]`,
             voiceStates: `[VoiceStateManager cache=${voiceStates.cache.size}]`,
+            commands: `[CommandRegistry size=${commands.size}]`,
             socket: socket ? "[Socket]" : null,
         };
     }
@@ -214,6 +223,7 @@ export class BloumeChat extends EventEmitter {
                     .then(async botUser => {
                         this.user = botUser;
                         await this.guilds.fetchAll();
+                        await this.commands._syncOnLogin();
                         this._isReady = true;
                         this.readyAt = new Date();
                         this.emit("ready");
@@ -264,57 +274,62 @@ export class BloumeChat extends EventEmitter {
      * Sends a message to a channel by its public ID.
      * Accepts a plain string, an EmbedBuilder, or a full payload object.
      */
-    async sendMessage(
-        channelId: string,
-        options:
-            | string
-            | EmbedBuilder
-            | { content?: string; embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>>; replyToId?: string }
-    ): Promise<Message> {
-        if (!this.socket) throw new BloumeChatAuthError("sendMessage() requires an active connection — call login() first.");
+    async sendMessage(channelId: string, options: string | EmbedBuilder | MessageSendOptions): Promise<Message> {
+        const socket = this.socket;
+        if (!socket) throw new BloumeChatAuthError("sendMessage() requires an active connection — call login() first.");
 
-        let content = "";
-        let embeds: Array<EmbedPayload | Record<string, unknown>> = [];
-        let replyToId: string | undefined;
-
-        if (typeof options === "string") {
-            content = options;
-        } else if (options instanceof EmbedBuilder) {
-            embeds = [options.toJSON()];
-        } else {
-            content = options.content ?? "";
-            embeds = (options.embeds || []).map(e =>
-                e instanceof EmbedBuilder ? e.toJSON() : (e as EmbedPayload | Record<string, unknown>)
-            );
-            replyToId = options.replyToId;
+        const { content = "", embeds = [], components } = toMessageBody(options);
+        const { replyToId, files = [], poll } = (typeof options === "string" ? {} : options) as MessageSendOptions;
+        // The server would refuse it anyway: say it without waiting.
+        if (!content && embeds.length === 0 && files.length === 0 && !poll) {
+            throw new BloumeChatAuthError("sendMessage requires non-empty content, an embed, a file or a poll.");
         }
 
-        // Guard against accidentally sending an empty message with no embeds —
-        // the server would reject it anyway, but failing fast avoids a 10s
-        // wait for a socket ack that will never come.
-        if (!content && embeds.length === 0) {
-            throw new BloumeChatAuthError("sendMessage requires non-empty content or at least one embed.");
-        }
-
+        const serverId = this.channels.cache.get(channelId)?.serverId;
+        const urls = await Promise.all(files.map(file => this.uploadFile(file, serverId)));
         const nonce = Math.random().toString(36).substring(2, 15);
+        const payload = {
+            channelPublicId: channelId,
+            content,
+            embeds,
+            replyToId,
+            nonce,
+            ...(components ? { components } : {}),
+            ...(urls.length > 0 ? { fileUrl: urls.join(",") } : {}),
+            ...(poll ? { poll: toPoll(poll) } : {}),
+        };
 
-        return new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => {
-                this.off("message", onMessage);
-                reject(new Error("sendMessage timeout after 10s"));
-            }, 10_000);
-
-            const onMessage = (message: Message) => {
-                if ((message as any).nonce === nonce) {
-                    clearTimeout(timeout);
-                    this.off("message", onMessage);
-                    resolve(message);
-                }
+        // The message comes back like any other one; the ack says at once when it is refused.
+        let onMessage: ((message: Message) => void) | undefined;
+        const published = new Promise<Message>(resolve => {
+            onMessage = message => {
+                if (message.nonce === nonce) resolve(message);
             };
-
             this.on("message", onMessage);
-            this.socket!.emit("message:send", { channelPublicId: channelId, content, embeds, replyToId, nonce });
         });
+        try {
+            const ack = await Promise.race([emitWithAck(socket, "message:send", payload), published]);
+            if (ack instanceof Message) return ack;
+            const fallback = new Message(this, {
+                ...payload,
+                publicId: ack?.publicId,
+                serverPublicId: serverId ?? undefined,
+                createdAt: new Date().toISOString(),
+                author: { publicId: this.user?.id, name: this.user?.username, tag: this.user?.tag, image: this.user?.avatar, isBot: true },
+            });
+            return await Promise.race([published, new Promise<Message>(resolve => setTimeout(() => resolve(fallback), 1_000))]);
+        } finally {
+            if (onMessage) this.off("message", onMessage);
+        }
+    }
+
+    /**
+     * Sends a file to BloumeChat and resolves to its address. `sendMessage({ files })` does it for you.
+     * The size limit is the one of the bot's account, or of the server when it is boosted.
+     */
+    async uploadFile(file: FileInput, serverId?: string | null): Promise<string> {
+        if (!this._token) throw new BloumeChatAuthError("uploadFile() requires an active connection — call login() first.");
+        return uploadFile(this.socketUrl, this._token, file, serverId);
     }
 
     // ─── Presence ────────────────────────────────────────────────────────────

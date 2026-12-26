@@ -2,7 +2,8 @@ import { Base } from "./Base";
 import { BloumeChat } from "../bloumechat";
 import type { MutualServerDTO } from "./dto";
 import type { Message } from "./Message";
-import type { EmbedBuilder, EmbedPayload } from "./EmbedBuilder";
+import type { EmbedBuilder } from "./EmbedBuilder";
+import type { MessageSendOptions } from "../util/messageBody";
 
 export type { MutualServerDTO } from "./dto";
 
@@ -102,12 +103,7 @@ export class User extends Base {
      * Sends this user a Direct Message — shorthand for `createDM()` followed
      * by sending on the resulting channel.
      */
-    async send(
-        content:
-            | string
-            | EmbedBuilder
-            | { content?: string; embeds?: Array<EmbedBuilder | EmbedPayload | Record<string, unknown>>; replyToId?: string }
-    ): Promise<Message> {
+    async send(content: string | EmbedBuilder | MessageSendOptions): Promise<Message> {
         const dm = await this.createDM();
         return this.client.sendMessage(dm.id, content);
     }

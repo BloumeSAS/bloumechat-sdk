@@ -1,15 +1,24 @@
-ISC License
+BloumeChat SDK License (proprietary)
 
-Copyright (c) 2026, BloumeSAS
+Copyright (c) 2026 Bloume SAS. All rights reserved.
 
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
+The BloumeChat SDK (the npm package "@bloume/chat", its source code and its
+documentation) is the property of Bloume SAS.
 
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+1. Permitted use. You may install the SDK and use it, unmodified, to build and
+   run bots and applications that connect to BloumeChat, in accordance with the
+   BloumeChat Terms of Service (https://bloumechat.com/tos).
+
+2. Restrictions. Without the prior written agreement of Bloume SAS, you may not
+   redistribute the SDK, in whole or in part, modified or not, nor make
+   commercial use of it.
+
+3. Your code. The bots and applications you write remain yours. This license
+   gives you no right over the BloumeChat name, logo and trademarks.
+
+4. Earlier versions. Versions published under another license remain available
+   under the license they were published with.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. TO THE EXTENT PERMITTED BY LAW, BLOUME SAS SHALL NOT BE LIABLE FOR ANY
+DAMAGES ARISING FROM THE USE OF THE SOFTWARE.

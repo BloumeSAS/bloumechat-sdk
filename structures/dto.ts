@@ -81,3 +81,14 @@ export interface MessageReactionEventData {
     emoji: string;
     userPublicId?: string;
 }
+
+/** State of a poll. */
+export interface PollDTO {
+    question: string;
+    options: Array<{ text: string; votes: number }>;
+    allowMultiple: boolean;
+    isAnonymous: boolean;
+    expiresAt: string;
+    closedAt: string | null;
+    voterCount: number;
+}

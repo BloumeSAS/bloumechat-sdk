@@ -13,7 +13,7 @@
   <a href="https://www.npmjs.com/package/@bloume/chat"><img src="https://img.shields.io/npm/dm/@bloume/chat.svg" alt="NPM Downloads" /></a>
   <a href="https://github.com/BloumeSAS/bloumechat-sdk/actions/workflows/ci.yml"><img src="https://github.com/BloumeSAS/bloumechat-sdk/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/@bloume/chat"><img src="https://img.shields.io/badge/provenance-verified-brightgreen?logo=npm" alt="npm provenance verified" /></a>
-  <a href="https://opensource.org/licenses/ISC"><img src="https://img.shields.io/badge/License-ISC-blue.svg" alt="License: ISC" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Proprietary-blue.svg" alt="License: proprietary" /></a>
   <a href="https://dev.bloume.chat"><img src="https://img.shields.io/badge/docs-dev.bloume.chat-d946ef.svg" alt="Documentation" /></a>
   <a href="https://github.com/JulesZYTB/bloumechat-bot-starter"><img src="https://img.shields.io/badge/Template-Bot_Starter-success.svg" alt="Bot Template" /></a><br/><br/>
   <a href="https://www.buymeacoffee.com/bloumesas"><img src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee&emoji=☕&slug=bloumesas&button_colour=BD5FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00" /></a>
@@ -74,7 +74,7 @@ const client = new BloumeChat();
 client.on("ready", () => console.log(`Logged in as ${client.user?.username}`));
 
 client.on("messageCreate", async (message) => {
-  if (message.author.isBot) return;
+  if (message.author.bot) return;
 
   if (message.content === "!ping") {
     await message.reply("Pong! 🏓");
@@ -124,10 +124,10 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## 📄 License
 
-Released under the [ISC License](LICENSE).
+Proprietary, © 2026 Bloume SAS. See [LICENSE](LICENSE): free to use for building BloumeChat bots and applications; redistribution and commercial use need a written agreement.
 
 ---
 
 <p align="center">
-  <b>V4.2.1 - Developed with ❤️ for <a href="https://bloumechat.com">BloumeChat.com</a></b>
+  <b>V4.3.0 - Developed with ❤️ for <a href="https://bloumechat.com">BloumeChat.com</a></b>
 </p>
